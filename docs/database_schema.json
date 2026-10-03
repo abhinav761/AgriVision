@@ -1,0 +1,53 @@
+{
+  "database": "Supabase PostgreSQL",
+  "tables": [
+    {
+      "name": "profiles",
+      "description": "Extends Supabase auth.users with agricultural-specific profile data.",
+      "columns": [
+        { "name": "id", "type": "uuid", "constraints": "PRIMARY KEY", "references": "auth.users(id)" },
+        { "name": "full_name", "type": "text", "constraints": "nullable" },
+        { "name": "location", "type": "text", "constraints": "nullable" },
+        { "name": "farm_size", "type": "numeric", "constraints": "nullable" },
+        { "name": "created_at", "type": "timestamp with time zone", "constraints": "DEFAULT now()" }
+      ]
+    },
+    {
+      "name": "disease_predictions",
+      "description": "Stores history of plant disease detections.",
+      "columns": [
+        { "name": "id", "type": "uuid", "constraints": "PRIMARY KEY DEFAULT gen_random_uuid()" },
+        { "name": "user_id", "type": "uuid", "constraints": "NOT NULL", "references": "profiles(id)" },
+        { "name": "image_url", "type": "text", "constraints": "NOT NULL" },
+        { "name": "disease_name", "type": "text", "constraints": "NOT NULL" },
+        { "name": "confidence", "type": "numeric", "constraints": "NOT NULL" },
+        { "name": "treatment", "type": "text", "constraints": "nullable" },
+        { "name": "severity", "type": "text", "constraints": "nullable" },
+        { "name": "created_at", "type": "timestamp with time zone", "constraints": "DEFAULT now()" }
+      ]
+    },
+    {
+      "name": "crop_recommendations",
+      "description": "Stores history of crop recommendation requests and results.",
+      "columns": [
+        { "name": "id", "type": "uuid", "constraints": "PRIMARY KEY DEFAULT gen_random_uuid()" },
+        { "name": "user_id", "type": "uuid", "constraints": "NOT NULL", "references": "profiles(id)" },
+        { "name": "nitrogen", "type": "numeric", "constraints": "NOT NULL" },
+        { "name": "phosphorus", "type": "numeric", "constraints": "NOT NULL" },
+        { "name": "potassium", "type": "numeric", "constraints": "NOT NULL" },
+        { "name": "temperature", "type": "numeric", "constraints": "NOT NULL" },
+        { "name": "humidity", "type": "numeric", "constraints": "NOT NULL" },
+        { "name": "ph", "type": "numeric", "constraints": "NOT NULL" },
+        { "name": "rainfall", "type": "numeric", "constraints": "NOT NULL" },
+        { "name": "recommended_crop", "type": "text", "constraints": "NOT NULL" },
+        { "name": "confidence", "type": "numeric", "constraints": "NOT NULL" },
+        { "name": "created_at", "type": "timestamp with time zone", "constraints": "DEFAULT now()" }
+      ]
+    }
+  ],
+  "rls_policies": [
+    "profiles: users can read/update their own profile",
+    "disease_predictions: users can read/insert their own predictions",
+    "crop_recommendations: users can read/insert their own recommendations"
+  ]
+}

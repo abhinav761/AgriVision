@@ -1,0 +1,29 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-primary: #fafafa;
+  --text-main: #0a0a0a;
+  --accent-color: #064e3b;
+  --transition-speed: 0.4s;
+}
+
+[data-theme='dark'] {
+  --bg-primary: #0a0a0a;
+  --text-main: #fafafa;
+  --accent-color: #fbbf24;
+}
+
+body {
+  background-color: var(--bg-primary);
+  color: var(--text-main);
+  transition: background-color var(--transition-speed) ease, color var(--transition-speed) ease;
+  margin: 0;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  overflow-x: hidden;
+}
+
+.premium-gradient {
+  background: linear-gradient(135deg, var(--accent-color) 0%, transparent 100%);
+}

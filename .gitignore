@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv
+venv/
+ENV/
+env/
+
+# Node
+node_modules/
+dist/
+.vite/
+*.log
+
+# ML/Data
+data/
+datasets/
+models/
+*.pth
+*.h5
+*.pkl
+*.joblib
+
+# Environment/Secrets
+.env
+.env.local
+.env.*.local
+
+# IDE/OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

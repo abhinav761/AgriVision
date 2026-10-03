@@ -1,0 +1,59 @@
+@import "tailwindcss";
+
+@theme {
+  --color-premium-emerald: #064e3b;
+  --color-premium-gold: #fbbf24;
+  --color-premium-harvest: #f59e0b;
+  --color-premium-dark: #0a0a0a;
+  --color-premium-light: #fafafa;
+}
+
+:root {
+  --bg-primary: #fafafa;
+  --text-main: #0a0a0a;
+  --accent-color: #064e3b;
+}
+
+[data-theme='dark'] {
+  --bg-primary: #0a0a0a;
+  --text-main: #fafafa;
+  --accent-color: #fbbf24;
+}
+
+body {
+  background-color: var(--bg-primary);
+  color: var(--text-main);
+  margin: 0;
+  font-family: system-ui, -apple-system, sans-serif;
+}
+
+.premium-hero-text {
+  font-size: 5rem;
+  font-weight: 900;
+  line-height: 1;
+  margin-bottom: 1.5rem;
+  background: linear-gradient(to bottom, currentColor, currentColor);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.premium-btn {
+  padding: 1rem 2rem;
+  border-radius: 9999px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  border: none;
+}
+
+.btn-primary {
+  background-color: #064e3b;
+  color: white;
+}
+
+.btn-secondary {
+  background-color: rgba(255, 255, 255, 0.1);
+  color: currentColor;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  backdrop-filter: blur(10px);
+}

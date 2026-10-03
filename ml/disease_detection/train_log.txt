@@ -1,0 +1,18 @@
+Starting training on mps...
+Loading datasets...
+Datasets loaded. Train size: 38013, Val size: 8146
+Initializing model...
+
+Epoch 1/20
+Batch 0/2376 - Loss: 3.7596
+Batch 10/2376 - Loss: 3.9444
+Batch 20/2376 - Loss: 2.8449
+Batch 30/2376 - Loss: 2.0887
+Batch 40/2376 - Loss: 2.6795
+Batch 50/2376 - Loss: 2.0379
+Batch 60/2376 - Loss: 1.6398
+Batch 70/2376 - Loss: 1.2877
+Batch 80/2376 - Loss: 1.0836
+Batch 90/2376 - Loss: 1.0726
+Batch 100/2376 - Loss: 1.0288
+Batch 110/2376 - Loss: 1.0282
