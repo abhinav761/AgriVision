@@ -242,3 +242,28 @@ Next:
 - Initialize backend
 - Initialize frontend
 - Create development configuration
+---
+
+# Frontend Design Workflow
+
+## UI Implementation Rules
+
+Before implementing any UI, Claude MUST:
+1. Understand the product, the user, and the primary user journey.
+2. Inspect the existing application architecture.
+3. Read `.claude/DESIGN.md`.
+4. Read `.claude/DESIGN_REFERENCES.md`.
+5. Use the `frontend-design` skill methodology.
+6. Establish a visual direction and get approval before coding.
+
+## UI Prohibitions (Anti-Patterns)
+Do NOT automatically produce:
+- Generic SaaS dashboards or landing pages.
+- Excessive cards or rounded rectangles without structural purpose.
+- Purple/blue gradients without a scientific justification.
+- Decorative blobs, meaningless icons, or excessive badges.
+- Giant generic hero sections or repetitive three-card layouts.
+- Default shadcn/Tailwind appearance without customization.
+- Generic "AI" visual language (e.g., "sparkles" everywhere).
+
+The interface must feel deliberately designed for Agricultural Intelligence.

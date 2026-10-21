@@ -1,130 +1,203 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { motion } from 'framer-motion';
-import { Send, Bot, User } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { Bot, Loader2, MessageCircle, Plus, RotateCcw, Send, Trash2, UserRound } from 'lucide-react';
+import { apiErrorMessage } from '../api/client';
+import {
+  assistantService,
+  type AssistantConversation,
+  type AssistantReportContext,
+  type AssistantSource,
+  type StoredAssistantMessage,
+} from '../services/assistantService';
 
 interface Message {
   id: string;
   text: string;
-  sender: 'user' | 'ai';
+  sender: 'user' | 'assistant';
   timestamp: Date;
+  retryPrompt?: string;
+  sources?: AssistantSource[];
+}
+
+interface AssistantRouteState {
+  initialMessage?: string;
+  context?: AssistantReportContext;
+}
+
+function asMessage(item: StoredAssistantMessage): Message {
+  return {
+    id: item.id,
+    text: item.content,
+    sender: item.role,
+    timestamp: new Date(item.created_at),
+  };
 }
 
 export default function Assistant() {
-  const [messages, setMessages] = useState<Message[]>([
-    { id: '1', text: "Hello! I'm your AgriVision AI assistant. How can I help you with your crops today?", sender: 'ai', timestamp: new Date() }
-  ]);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const routeState = location.state as AssistantRouteState | null;
+  const handoff = routeState?.initialMessage ? routeState : null;
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [conversations, setConversations] = useState<AssistantConversation[]>([]);
+  const [conversationId, setConversationId] = useState<string | undefined>();
   const [input, setInput] = useState('');
   const [isTyping, setIsTyping] = useState(false);
+  const [isLoadingChats, setIsLoadingChats] = useState(true);
+  const [loadingConversation, setLoadingConversation] = useState(false);
+  const [historyError, setHistoryError] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const handoffStarted = useRef(false);
+  const activeConversation = useRef<string | undefined>(undefined);
+  const typing = useRef(false);
 
   useEffect(() => {
-    if (scrollRef.current) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-    }
+    let active = true;
+    void assistantService.listConversations()
+      .then((data) => { if (active) { setConversations(data); setHistoryError(null); } })
+      .catch((error: unknown) => { if (active) setHistoryError(apiErrorMessage(error, error instanceof Error ? error.message : 'Could not load chat history.')); })
+      .finally(() => { if (active) setIsLoadingChats(false); });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
   }, [messages, isTyping]);
 
-  const handleSend = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!input.trim()) return;
-
-    const userMsg: Message = { id: Date.now().toString(), text: input, sender: 'user', timestamp: new Date() };
-    setMessages(prev => [...prev, userMsg]);
-    setInput('');
-    setIsTyping(true);
-
+  const refreshConversations = useCallback(async () => {
     try {
-      const response = await fetch(`${import.meta.env.VITE_API_URL}/api/v1/rag/chat`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: input }),
-      });
-      const data = await response.json();
+      const data = await assistantService.listConversations();
+      setConversations(data);
+      setHistoryError(null);
+    } catch (error) {
+      setHistoryError(apiErrorMessage(error, 'Could not refresh chat history.'));
+    }
+  }, []);
 
-      setMessages(prev => [...prev, {
-        id: (Date.now() + 1).toString(),
-        text: data.answer,
-        sender: 'ai',
-        timestamp: new Date()
+  const sendToAssistant = useCallback(async (message: string, context?: AssistantReportContext, retryMessageId?: string) => {
+    if (typing.current) return;
+    typing.current = true;
+    setIsTyping(true);
+    setDeleteError(null);
+    if (retryMessageId) setMessages((current) => current.map((item) => item.id === retryMessageId ? { ...item, retryPrompt: undefined } : item));
+    try {
+      const response = await assistantService.send(message, activeConversation.current, context);
+      if (response.conversation_id) {
+        activeConversation.current = response.conversation_id;
+        setConversationId(response.conversation_id);
+      }
+      setMessages((current) => [...current, {
+        id: crypto.randomUUID(), text: response.answer, sender: 'assistant', timestamp: new Date(), sources: response.sources ?? [],
       }]);
-    } catch (err) {
-      setMessages(prev => [...prev, {
-        id: (Date.now() + 1).toString(),
-        text: "I'm having trouble connecting to the backend. Please ensure the server is running.",
-        sender: 'ai',
-        timestamp: new Date()
+      void refreshConversations();
+    } catch (error) {
+      setMessages((current) => [...current, {
+        id: crypto.randomUUID(),
+        text: apiErrorMessage(error, 'The assistant could not answer. Please try again.'),
+        sender: 'assistant', timestamp: new Date(), retryPrompt: message,
       }]);
     } finally {
+      typing.current = false;
       setIsTyping(false);
+      inputRef.current?.focus();
+    }
+  }, [refreshConversations]);
+
+  const handleSend = (event: React.FormEvent) => {
+    event.preventDefault();
+    const message = input.trim();
+    if (!message || typing.current) return;
+    setMessages((current) => [...current, { id: crypto.randomUUID(), text: message, sender: 'user', timestamp: new Date() }]);
+    setInput('');
+    void sendToAssistant(message);
+  };
+
+  useEffect(() => {
+    if (!handoff || isLoadingChats || handoffStarted.current) return;
+    handoffStarted.current = true;
+    navigate(location.pathname, { replace: true, state: null });
+    const message = handoff.initialMessage!;
+    const reportText = handoff.context ? `\n\nAttached analysis report:\n${JSON.stringify(handoff.context, null, 2)}` : '';
+    setMessages([{ id: crypto.randomUUID(), text: `${message}${reportText}`, sender: 'user', timestamp: new Date() }]);
+    void sendToAssistant(message, handoff.context);
+  }, [handoff, isLoadingChats, location.pathname, navigate, sendToAssistant]);
+
+  const openConversation = async (item: AssistantConversation) => {
+    if (typing.current || item.id === activeConversation.current) return;
+    setLoadingConversation(true);
+    setHistoryError(null);
+    try {
+      const rows = await assistantService.getMessages(item.id);
+      activeConversation.current = item.id;
+      setConversationId(item.id);
+      setMessages(rows.map(asMessage));
+    } catch (error) {
+      setHistoryError(apiErrorMessage(error, 'Could not open this conversation.'));
+    } finally {
+      setLoadingConversation(false);
+    }
+  };
+
+  const startNewConversation = () => {
+    if (typing.current) return;
+    activeConversation.current = undefined;
+    setConversationId(undefined);
+    setMessages([]);
+    setInput('');
+    setDeleteError(null);
+    inputRef.current?.focus();
+  };
+
+  const deleteConversation = async (event: React.MouseEvent, item: AssistantConversation) => {
+    event.stopPropagation();
+    setDeleteError(null);
+    try {
+      await assistantService.deleteConversation(item.id);
+      setConversations((current) => current.filter((conversation) => conversation.id !== item.id));
+      if (activeConversation.current === item.id) startNewConversation();
+    } catch (error) {
+      setDeleteError(apiErrorMessage(error, 'Could not delete this conversation.'));
     }
   };
 
   return (
-    <div className="flex flex-col h-[calc(100vh-80px)] max-w-4xl mx-auto p-4 md:p-6">
-      <div className="flex items-center gap-3 mb-6">
-        <div className="p-3 rounded-2xl bg-premium-emerald/20 text-premium-emerald">
-          <Bot size={28} />
-        </div>
-        <div>
-          <h1 className="text-2xl font-bold text-current">AgriVision AI Assistant</h1>
-          <p className="text-sm opacity-60">Powered by Gemini & RAG</p>
-        </div>
-      </div>
+    <div className="page-content assistant-page">
+      <header className="page-header"><p className="eyebrow">Agricultural guidance</p><h1 className="display-type">Field assistant</h1><p>Continue a saved chat or ask about your crop, field conditions, and analysis reports.</p></header>
+      <div className="assistant-workspace">
+        <aside className="assistant-history" aria-label="Previous conversations">
+          <button className="button-primary assistant-new-chat" type="button" onClick={startNewConversation}><Plus size={16} /> New chat</button>
+          <p className="eyebrow">Recent chats</p>
+          {isLoadingChats ? <p className="assistant-history-empty">Loading chats…</p> : conversations.length === 0 ? <p className="assistant-history-empty">Your conversations will appear here.</p> : <ul>
+            {conversations.map((item) => <li key={item.id}>
+              <button type="button" className={`assistant-conversation ${conversationId === item.id ? 'is-active' : ''}`} onClick={() => void openConversation(item)} disabled={isTyping || loadingConversation}>
+                <MessageCircle size={15} /><span title={item.title}>{item.title || 'New conversation'}</span>
+              </button>
+              <button type="button" className="assistant-delete-chat" aria-label={`Delete ${item.title || 'conversation'}`} title="Delete conversation" onClick={(event) => void deleteConversation(event, item)} disabled={isTyping}><Trash2 size={14} /></button>
+            </li>)}
+          </ul>}
+          {historyError && <p className="assistant-history-error" role="status">{historyError}</p>}
+          {deleteError && <p className="assistant-history-error" role="alert">{deleteError}</p>}
+        </aside>
 
-      <div
-        ref={scrollRef}
-        className="flex-1 overflow-y-auto space-y-6 mb-6 p-4 md:p-6 rounded-3xl bg-white/5 border border-white/10 backdrop-blur-md"
-      >
-        {messages.map((msg) => (
-          <motion.div
-            key={msg.id}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            className={`flex ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}
-          >
-            <div className={`flex gap-3 max-w-[85%] ${msg.sender === 'user' ? 'flex-row-reverse' : 'flex-row'}`}>
-              <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${msg.sender === 'user' ? 'bg-premium-emerald text-white' : 'bg-white/10 text-premium-emerald border border-white/10'}`}>
-                {msg.sender === 'user' ? <User size={16} /> : <Bot size={16} />}
-              </div>
-              <div className={`p-4 rounded-2xl ${msg.sender === 'user' ? 'bg-premium-emerald text-white rounded-tr-none' : 'bg-white/10 rounded-tl-none border border-white/10 text-current'}`}>
-                <p className="text-sm leading-relaxed">{msg.text}</p>
-              </div>
-            </div>
-          </motion.div>
-        ))}
-        {isTyping && (
-          <div className="flex justify-start">
-            <div className="flex gap-3 max-w-[80%]">
-              <div className="w-8 h-8 rounded-full bg-white/10 text-premium-emerald flex items-center justify-center border border-white/10">
-                <Bot size={16} />
-              </div>
-              <div className="p-4 rounded-2xl bg-white/10 border border-white/10 rounded-tl-none">
-                <div className="flex gap-1">
-                  <span className="w-1.5 h-1.5 bg-current rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
-                  <span className="w-1.5 h-1.5 bg-current rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
-                  <span className="w-1.5 h-1.5 bg-current rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
-                </div>
-              </div>
-            </div>
+        <section className="assistant-panel" aria-label="Assistant conversation">
+          <div className="assistant-topline"><div><Bot size={17} /><strong>AgriVision assistant</strong></div><span>{conversationId ? 'Saved conversation' : 'New conversation'}</span></div>
+          <div ref={scrollRef} className="chat-log" role="log" aria-live="polite" aria-relevant="additions text" aria-busy={isTyping || loadingConversation}>
+            {messages.length === 0 && !isTyping && <div className="assistant-welcome"><span className="loading-emblem"><Bot size={20} /></span><strong>What would you like to work through?</strong><p>Ask a question, or open a disease or crop report and send it here for follow-up.</p></div>}
+            {messages.map((message) => <article key={message.id} className={`chat-message ${message.sender === 'assistant' ? 'ai' : 'user'}`}>
+              <span className="chat-avatar" aria-hidden="true">{message.sender === 'user' ? <UserRound size={15} /> : <Bot size={15} />}</span>
+              <div><div className="chat-bubble">{message.text}</div>{message.sources && message.sources.length > 0 && <div className="chat-sources" aria-label="Retrieved sources"><span>Sources</span><ul>{message.sources.map((source, index) => <li key={`${source.source ?? source.title}-${index}`}><strong>{source.title}</strong>{source.source && <small>{source.source}</small>}{typeof source.similarity === 'number' && <small>{Math.round(source.similarity * 100)}% match</small>}</li>)}</ul></div>}{message.retryPrompt && <button type="button" className="chat-retry" disabled={isTyping} onClick={() => void sendToAssistant(message.retryPrompt!, undefined, message.id)}><RotateCcw size={13} /> Retry</button>}<time className="chat-time">{message.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time></div>
+            </article>)}
+            {(isTyping || loadingConversation) && <div className="assistant-pending" role="status"><Loader2 size={15} className="spin" /> {loadingConversation ? 'Opening conversation…' : 'Checking with the assistant…'}</div>}
           </div>
-        )}
+          <form onSubmit={handleSend} className="chat-compose">
+            <label className="sr-only" htmlFor="assistant-message">Your question</label>
+            <textarea ref={inputRef} id="assistant-message" className="field-input" value={input} onChange={(event) => setInput(event.target.value)} placeholder="Ask a question about your field…" rows={1} maxLength={2000} disabled={isTyping || loadingConversation} />
+            <button className="button-primary" type="submit" disabled={!input.trim() || isTyping || loadingConversation} aria-label="Send question">{isTyping ? <Loader2 size={17} className="spin" /> : <Send size={17} />}</button>
+          </form>
+        </section>
       </div>
-
-      <form onSubmit={handleSend} className="relative">
-        <input
-          type="text"
-          value={input}
-          onChange={e => setInput(e.target.value)}
-          placeholder="Ask about crop diseases, soil optimization, or weather..."
-          className="w-full p-5 pr-16 rounded-2xl bg-white/5 border border-white/10 focus:border-premium-emerald outline-none transition-all text-current"
-        />
-        <button
-          type="submit"
-          disabled={!input.trim()}
-          className="absolute right-3 top-1/2 -translate-y-1/2 p-3 bg-premium-emerald text-white rounded-xl hover:scale-105 transition-all disabled:opacity-50 disabled:scale-100"
-        >
-          <Send size={20} />
-        </button>
-      </form>
     </div>
   );
 }

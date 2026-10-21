@@ -2,9 +2,9 @@ import axios from 'axios';
 
 const apiClient = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000',
-  // The first disease request loads the PyTorch model and weights; allow that
-  // cold start to finish without turning a successful inference into a timeout.
-  timeout: 180_000,
+  // The first request may import the ML stack and load its model artifact.
+  // Allow this cold start without turning a successful inference into a timeout.
+  timeout: 600_000,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -12,8 +12,8 @@ const apiClient = axios.create({
 
 export function apiErrorMessage(error: unknown, fallback: string): string {
   if (!axios.isAxiosError(error)) return fallback;
-  if (error.code === 'ECONNABORTED') return 'The analysis timed out. Please try again.';
-  if (!error.response) return 'The analysis service is unavailable. Check your connection and try again.';
+  if (error.code === 'ECONNABORTED') return 'The request timed out. Please try again.';
+  if (!error.response) return 'The service is unavailable. Check your connection and try again.';
   const detail = error.response.data?.detail;
   if (typeof detail === 'string') return detail;
   if (Array.isArray(detail)) {

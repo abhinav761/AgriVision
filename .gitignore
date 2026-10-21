@@ -2,21 +2,32 @@
 __pycache__/
 *.py[cod]
 *$py.class
-.venv
+.venv/
+.venv*/
 venv/
 ENV/
 env/
+.tox/
+.nox/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
 
 # Node
 node_modules/
 dist/
 .vite/
 *.log
+.logs/
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
 
 # ML/Data
 data/
 datasets/
-models/
 *.pth
 *.h5
 *.pkl
@@ -24,11 +35,25 @@ models/
 
 # Environment/Secrets
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
+!backend/.env.example
+!frontend/.env.example
+
+# Local development output
+visual-review/
+frontend/frontend_progress.json
+*.sqlite
+*.sqlite3
+*.db
 
 # IDE/OS
 .vscode/
 .idea/
 .DS_Store
+**/.DS_Store
 Thumbs.db
+
+# Essential inference artifacts are intentionally versioned (under GitHub's 100 MiB limit).
+!ml/disease_detection/checkpoints/best_model.pth
+!ml/crop_recommendation/models/crop_recommendation_model.joblib

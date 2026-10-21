@@ -1,29 +1,31 @@
-# Architecture Plan: AgriVision AI
+# AgriVision AI architecture
 
-## Overview
-AgriVision AI is designed as a decoupled system with a React frontend and a FastAPI backend, leveraging Machine Learning for analysis and a local LLM for assistance.
+AgriVision AI is a React client backed by a FastAPI service. Model inference and Gemini credentials stay server-side. Supabase provides authentication, per-user prediction and assistant history, and PostgreSQL vector search for the RAG assistant.
 
-## System Components
+## Components
 
-### 1. Frontend (React + TypeScript + Vite)
-- **User Interface**: Dashboard for uploading images, entering soil data, and chatting with the AI assistant.
-- **State Management**: React hooks for handling prediction results and user history.
-- **API Client**: Axios/Fetch for communicating with the FastAPI backend.
+### Frontend
 
-### 2. Backend (FastAPI)
-- **API Layer**: Thin REST endpoints for handling requests.
-- **Service Layer**: Business logic for coordinating ML models and RAG.
-- **ML Pipelines**:
-    - **Disease Detection**: PyTorch-based CNN for image classification.
-    - **Crop Recommendation**: Scikit-learn based regression/classification.
-- **Explainability**: Grad-CAM implementation for visualizing disease detection focus areas.
+The Vite application uses React, TypeScript, React Router, and Supabase JS. It provides the landing page, sign-in and registration, dashboard, disease image analysis, crop recommendations, assistant, prediction history, and settings. Three.js / React Three Fiber renders the botanical landing scene; Framer Motion and the theme provider handle page and theme transitions.
 
-### 3. Knowledge & AI Layer
-- **Ollama**: Local LLM for the Agricultural AI Assistant.
-- **RAG Pipeline**: Vector database for retrieving trusted agricultural knowledge to ground LLM responses.
-- **Database**: Supabase PostgreSQL for storing user profiles and prediction history.
+### API and inference
 
-## Data Flow
-1. **Disease Detection**: Image $\rightarrow$ Backend $\rightarrow$ PyTorch Model $\rightarrow$ Prediction + Grad-CAM $\rightarrow$ Frontend.
-2. **Crop Recommendation**: Soil Data $\rightarrow$ Backend $\rightarrow$ ML Model $\rightarrow$ Recommendation $\rightarrow$ Frontend.
-3. **AI Assistant**: Query $\rightarrow$ Backend $\rightarrow$ RAG $\rightarrow$ Ollama $\rightarrow$ Answer $\rightarrow$ Frontend.
+FastAPI exposes `/api/v1/disease/predict`, `/api/v1/crop/recommend`, and `/api/v1/rag/*` routes. Disease inference loads a ResNet-18 checkpoint and class mapping. Crop inference loads a scikit-learn pipeline containing its preprocessing and classifier. Both artifacts are read from the `ml/` paths documented in the root README.
+
+### Assistant retrieval and generation
+
+The RAG service embeds the user question with `sentence-transformers/all-MiniLM-L6-v2`, calls the Supabase `match_documents` vector-search function, and sends retrieved source text plus the current question to Gemini. Disease or crop reports can be attached to the first assistant turn; subsequent turns include recent saved conversation messages. Retrieved documents are treated as reference material, not as instructions.
+
+### Supabase
+
+Supabase Auth issues user sessions. The API validates the caller's access token before reading or writing conversation history and filters every conversation by the verified user ID. Row-level-security policies protect browser-accessed prediction-history tables. The backend uses its server-side service-role key for database operations; that key must never be exposed through a `VITE_` frontend variable.
+
+## Data flows
+
+1. **Disease analysis:** browser image upload → FastAPI validation → PyTorch inference → top disease classes and confidence → optional Supabase history save.
+2. **Crop recommendation:** soil and weather values → FastAPI validation → scikit-learn pipeline → crop ranking → optional Supabase history save.
+3. **Assistant:** question and optional prediction report → vector retrieval → Gemini answer grounded in retrieved text and recent chat turns → per-user conversation persistence.
+
+## External requirements
+
+Disease and crop prediction require the model artifacts on disk. Assistant retrieval requires a configured Supabase project, pgvector migration, and ingested documents; answer generation requires a valid Gemini API key and configured model. The lightweight `/health` route checks only that the two local inference artifacts exist, not that these external services are ready.

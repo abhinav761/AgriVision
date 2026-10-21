@@ -108,15 +108,39 @@
 }
 ```
 
+### 4. Agricultural assistant
+
+**POST** `/rag/chat`
+
+Send a question to the Gemini-backed RAG service. An authenticated request creates a saved conversation on the first turn; pass its returned `conversation_id` to continue it. The access token is sent as `Authorization: Bearer <supabase-access-token>`. Anonymous requests can receive a stateless answer but cannot create or continue saved conversations.
+
+Optional `context` carries an ML report to ground the answer:
+
+```json
+{
+  "message": "Explain this result and suggest what to check next.",
+  "context": {
+    "disease_prediction": {
+      "plant": "Tomato",
+      "disease": "Early blight",
+      "confidence_percent": 91.2
+    }
+  }
+}
+```
+
+The crop report uses `crop_recommendation` in place of `disease_prediction`. The `context` and initial question are saved with the authenticated conversation so later turns can refer to them.
+
+List a user's saved chats with **GET** `/rag/conversations`; load turns with **GET** `/rag/conversations/{conversation_id}/messages`; delete a chat and its messages with **DELETE** `/rag/conversations/{conversation_id}`. These history endpoints require a valid Supabase access token and only return conversations owned by that user.
+
 ## Error Responses
 
 | Code | Meaning | Description |
 | :--- | :--- | :--- |
 | 400 | Bad Request | Invalid input, unsupported image type, or file too large. |
 | 422 | Unprocessable Entity | Validation error in JSON request. |
-| 500 | Internal Server Error | Model loading or inference failure. |
+| 500 | Internal Server Error | Unexpected model, database, or application failure. |
+| 503 | Service Unavailable | RAG retrieval/configuration unavailable. |
+| 504 | Gateway Timeout | Gemini did not answer within the configured timeout. |
 
-## Local Development
-1. `cd backend`
-2. `pip install -r requirements.txt`
-3. `uvicorn app.main:app --reload`
+See the [root README](../README.md) for environment configuration, Supabase migrations, model requirements, and local startup commands.

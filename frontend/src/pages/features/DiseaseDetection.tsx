@@ -1,174 +1,107 @@
-import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Upload, CheckCircle2, AlertCircle, FileText, BrainCircuit } from 'lucide-react';
-import { diseaseService } from '../../services/diseaseService';
-import type { DiseasePredictionResponse } from '../../types';
-import { useAuth } from '../../context/AuthContext';
-import { saveDiseasePrediction } from '../../services/historyService';
+import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { AlertCircle, ArrowRight, BrainCircuit, ImagePlus, Leaf, MessageCircle, ScanLine, Upload, X } from 'lucide-react';
+import { useAuth } from '../../context/useAuth';
 import { apiErrorMessage } from '../../api/client';
+import { diseaseService } from '../../services/diseaseService';
+import { saveDiseasePrediction } from '../../services/historyService';
+import type { DiseasePredictionResponse } from '../../types';
 
 export default function DiseaseDetection() {
+  const navigate = useNavigate();
   const { user } = useAuth();
-  const [state, setState] = useState<{
-    status: 'idle' | 'uploading' | 'analyzing' | 'completed' | 'error',
-    result?: DiseasePredictionResponse,
-    error?: string
-  }>({
-    status: 'idle'
-  });
+  const reduceMotion = useReducedMotion();
+  const [image, setImage] = useState<File | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [status, setStatus] = useState<'idle' | 'analyzing' | 'completed' | 'error'>('idle');
+  const [result, setResult] = useState<DiseasePredictionResponse | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (!e.target.files?.[0]) return;
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
 
-    const file = e.target.files[0];
-
-    // Frontend Validation
-    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
-    if (!allowedTypes.includes(file.type)) {
-      setState({ status: 'error', error: 'Unsupported image type. Please upload a JPEG, PNG or WebP image.' });
-      return;
+  const chooseFile = (file?: File) => {
+    if (!file) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setImage(null); setPreview(null); setResult(null);
+      setError('Choose a JPEG, PNG, or WebP image.'); setStatus('error'); return;
     }
-
     if (file.size > 10 * 1024 * 1024) {
-      setState({ status: 'error', error: 'Image size exceeds the 10MB limit.' });
-      return;
+      setImage(null); setPreview(null); setResult(null);
+      setError('The image must be 10 MB or smaller.'); setStatus('error'); return;
     }
+    setImage(file); setPreview(URL.createObjectURL(file)); setResult(null); setError(null); setStatus('idle');
+  };
 
-    const formData = new FormData();
-    formData.append('file', file);
-
-    setState({ status: 'uploading' });
-
+  const runAnalysis = async () => {
+    if (!image || status === 'analyzing') return;
+    setStatus('analyzing'); setError(null);
     try {
-      // Actual API call
-      setState({ status: 'analyzing' });
-      const result = await diseaseService.predict(formData);
-      setState({ status: 'completed', result });
-      if (user) saveDiseasePrediction(user.id, result).catch((persistenceError: unknown) => {
+      const formData = new FormData();
+      formData.append('file', image);
+      const prediction = await diseaseService.predict(formData);
+      setResult(prediction); setStatus('completed');
+      if (user) void saveDiseasePrediction(user.id, prediction).catch((persistenceError: unknown) => {
         console.error('Disease prediction succeeded but history persistence failed:', persistenceError);
       });
-    } catch (err: unknown) {
-      setState({
-        status: 'error',
-        error: apiErrorMessage(err, 'The scan could not be completed. Check your connection and try again.'),
-      });
+    } catch (cause) {
+      setError(apiErrorMessage(cause, 'Analysis failed. Check the image and try again.'));
+      setStatus('error');
     }
   };
 
+  const confidence = result ? Math.round(result.prediction.confidence * 1000) / 10 : 0;
+
+  const askAssistantAboutResult = () => {
+    if (!result) return;
+    navigate('/assistant', {
+      state: {
+        initialMessage: 'Please explain this plant disease analysis, how reliable it is, and what I should check or do next.',
+        context: {
+          disease_prediction: {
+            ...result.prediction,
+            confidence_percent: confidence,
+            alternatives: result.top_predictions,
+            image_name: image?.name ?? null,
+          },
+        },
+      },
+    });
+  };
+
   return (
-    <div className="max-w-4xl mx-auto p-6 text-current">
-      <div className="mb-12 text-center">
-        <h1 className="text-4xl font-bold mb-4">Plant Disease Detection</h1>
-        <p className="opacity-60">Upload a clear image of the plant leaf to receive an instant AI diagnosis.</p>
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-12 items-start">
-        <div className="space-y-6">
-          <div
-            className={`relative h-64 rounded-3xl border-2 border-dashed transition-all flex flex-col items-center justify-center p-6 cursor-pointer
-              ${state.status === 'idle' ? 'border-white/20 hover:border-premium-emerald' : 'border-premium-emerald bg-premium-emerald/10'}`}
-            onClick={() => document.getElementById('file-upload')?.click()}
-          >
-            <input
-              id="file-upload"
-              type="file"
-              className="hidden"
-              onChange={handleUpload}
-              accept="image/jpeg, image/png, image/webp"
-            />
-
-            <AnimatePresence mode="wait">
-              {state.status === 'idle' && (
-                <motion.div key="idle" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="text-center">
-                  <Upload className="mx-auto mb-4 text-premium-emerald" size={48} />
-                  <p className="font-medium">Click or Drag leaf image here</p>
-                  <p className="text-sm opacity-50">Supports JPG, PNG, WebP (Max 10MB)</p>
-                </motion.div>
-              )}
-
-              {state.status === 'uploading' && (
-                <motion.div key="uploading" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="text-center">
-                  <div className="w-12 h-12 border-4 border-premium-emerald border-t-transparent rounded-full animate-spin mx-auto mb-4" />
-                  <p className="font-medium">Uploading to Cloud...</p>
-                </motion.div>
-              )}
-
-              {state.status === 'analyzing' && (
-                <motion.div key="analyzing" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="text-center">
-                  <div className="relative w-16 h-16 mx-auto mb-4">
-                    <div className="absolute inset-0 border-4 border-premium-emerald rounded-full animate-ping opacity-20" />
-                    <BrainCircuit className="relative z-10 text-premium-emerald" size={32} />
-                  </div>
-                  <p className="font-medium">AI Analyzing Patterns...</p>
-                  <p className="text-xs opacity-50 animate-pulse">Scanning leaf venation and spots</p>
-                </motion.div>
-              )}
-
-              {state.status === 'error' && (
-                <motion.div key="error" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="text-center text-red-400">
-                  <AlertCircle className="mx-auto mb-4" size={48} />
-                  <p className="font-medium">Analysis Failed</p>
-                  <p className="text-sm opacity-70">{state.error}</p>
-                </motion.div>
-              )}
-            </AnimatePresence>
+    <div className="page-content disease-page">
+      <header className="page-header"><p className="eyebrow">Plant diagnostics · Image analysis</p><h1 className="display-type">Read the leaf.</h1><p>Upload a clear plant image to see the disease classifier’s prediction and its closest alternatives.</p></header>
+      <div className="disease-layout">
+        <section className="disease-input-column" aria-label="Leaf image input">
+          <div className={`upload-frame ${preview ? 'has-preview' : ''}`} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); chooseFile(event.dataTransfer.files[0]); }}>
+            {preview ? <>
+              <img src={preview} alt={`Selected leaf image: ${image?.name ?? ''}`} className="upload-preview" />
+              {status === 'analyzing' && <div className="scan-overlay" role="status"><ScanLine size={26} /><strong>Running image analysis</strong><span>The first model request can take longer while it loads.</span></div>}
+              <button type="button" className="replace-image" onClick={() => document.getElementById('leaf-image')?.click()} aria-label="Choose a different image"><Upload size={15} /> Replace image</button>
+            </> : <label htmlFor="leaf-image" className="upload-prompt">
+              <span className="upload-icon"><ImagePlus size={22} /></span><strong>Choose a leaf image</strong><span>Drop a photo here or browse your files</span><small>JPEG, PNG, or WebP · Up to 10 MB</small>
+            </label>}
+            <input id="leaf-image" type="file" accept="image/jpeg,image/png,image/webp" className="visually-hidden" onChange={(event) => { chooseFile(event.target.files?.[0]); event.currentTarget.value = ''; }} />
           </div>
-        </div>
+          {error && <p role="alert" className="form-error"><AlertCircle size={16} />{error}</p>}
+          {status === 'completed' && <div className="source-file"><Leaf size={15} /><span>{image?.name}</span><button type="button" aria-label="Remove image" onClick={() => { setImage(null); setPreview(null); setResult(null); setStatus('idle'); }}><X size={15} /></button></div>}
+          <button type="button" className="button-primary analyze-button" onClick={() => void runAnalysis()} disabled={!image || status === 'analyzing'}>{status === 'analyzing' ? <><BrainCircuit size={17} className="spin" /> Analyzing image…</> : <>Analyze plant health <ArrowRight size={16} /></>}</button>
+          <p className="privacy-note">Use a well-lit, in-focus image of one leaf for a more useful classification.</p>
+        </section>
 
-        <div className="space-y-6">
-          <AnimatePresence>
-            {state.status === 'completed' ? (
-              <motion.div
-                initial={{ opacity: 0, x: 20 }}
-                animate={{ opacity: 1, x: 0 }}
-                className="p-8 rounded-3xl bg-white/5 border border-white/10 backdrop-blur-md"
-              >
-                <div className="flex items-center gap-3 mb-6">
-                  <CheckCircle2 className="text-premium-emerald" />
-                  <h3 className="text-2xl font-bold">Diagnosis Ready</h3>
-                </div>
-
-                <div className="space-y-6">
-                  <div className="flex justify-between items-end border-b border-white/10 pb-4">
-                    <div>
-                      <p className="text-sm opacity-50 mb-1">Detected Plant</p>
-                      <p className="text-xl font-bold">{state.result?.prediction.plant}</p>
-                      <p className="text-sm opacity-60">Disease: {state.result?.prediction.disease}</p>
-                    </div>
-                    <div className="text-right">
-                      <p className="text-sm opacity-50 mb-1">Confidence</p>
-                      <p className="text-2xl font-bold">{((state.result?.prediction.confidence ?? 0) * 100).toFixed(1)}%</p>
-                    </div>
-                  </div>
-
-                  <div className="space-y-3">
-                    <p className="text-sm opacity-50">Alternative Candidates</p>
-                    <div className="space-y-2">
-                      {state.result?.top_predictions.slice(1).map((pred, idx) => (
-                        <div key={idx} className="flex justify-between items-center p-3 rounded-xl bg-white/5 border border-white/10 text-sm">
-                          <span>{pred.plant} - {pred.disease}</span>
-                          <span className="font-mono opacity-60">{(pred.confidence * 100).toFixed(1)}%</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  <button
-                    onClick={() => setState({ status: 'idle' })}
-                    className="w-full py-3 rounded-xl bg-white/10 hover:bg-white/20 transition-all font-medium"
-                  >
-                    Analyze Another Leaf
-                  </button>
-                </div>
-              </motion.div>
-            ) : (
-              <div className="h-full flex flex-col items-center justify-center p-12 rounded-3xl border border-dashed border-white/10 opacity-40 text-center">
-                <FileText size={48} className="mb-4" />
-                <p>Upload an image to see the AI analysis results</p>
-              </div>
-            )}
+        <section className="result-panel" aria-live="polite" aria-busy={status === 'analyzing'}>
+          <div className="result-panel-heading"><span className="result-marker"><ScanLine size={16} /></span><div><p className="eyebrow">Analysis report</p><h2>{status === 'completed' ? 'Model output' : 'Your result will appear here'}</h2></div></div>
+          <AnimatePresence mode="wait">
+            {status === 'completed' && result ? <motion.div key="result" initial={reduceMotion ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reduceMotion ? 0 : .28 }} className="prediction-result">
+              <p className="result-kind">Predicted class</p><h3 className="display-type">{result.prediction.disease}</h3><p className="result-plant">{result.prediction.plant}</p>
+              <div className="confidence-row"><div><span>Model confidence</span><strong>{confidence.toFixed(1)}%</strong></div><progress max="100" value={confidence} aria-label={`Model confidence ${confidence.toFixed(1)} percent`} /></div>
+              <p className="classification-note">Classification: <strong>{result.prediction.class_name}</strong></p>
+              <div className="alternatives"><h4>Other high-scoring classes</h4>{result.top_predictions.filter((candidate) => candidate.class_name !== result.prediction.class_name).map((candidate) => <div className="alternative-row" key={candidate.class_name}><span><strong>{candidate.disease}</strong><small>{candidate.plant}</small></span><span className="font-data">{(candidate.confidence * 100).toFixed(1)}%</span></div>)}</div>
+              <div className="result-actions"><button className="button-primary" type="button" onClick={askAssistantAboutResult}><MessageCircle size={16} /> Ask the assistant about this report</button><button className="button-secondary result-reset" type="button" onClick={() => { setImage(null); setPreview(null); setResult(null); setStatus('idle'); }}>Analyze another leaf</button></div>
+            </motion.div> : status === 'analyzing' ? <div key="loading" className="result-empty"><span className="loading-emblem"><BrainCircuit size={20} /></span><strong>Examining image features</strong><p>Waiting for the classifier to return a result.</p></div> : status === 'error' ? <div key="error" className="result-empty"><AlertCircle size={20} /><strong>Analysis could not be completed</strong><p>Review the message beside the image and retry when the service is available.</p></div> : <div key="empty" className="result-empty"><Leaf size={21} /><strong>No image analyzed yet</strong><p>Choose a clear photo of a plant leaf to request a classification.</p></div>}
           </AnimatePresence>
-        </div>
+        </section>
       </div>
     </div>
   );

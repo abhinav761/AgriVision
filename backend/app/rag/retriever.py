@@ -1,6 +1,7 @@
 from typing import List, Dict, Any, Optional
 from .config import rag_config
 from .embedder import get_embedder
+from .errors import RAGRetrievalError
 import logging
 
 logger = logging.getLogger(__name__)
@@ -14,7 +15,7 @@ class DocumentRetriever:
             from supabase import create_client
             if not rag_config.SUPABASE_URL or not rag_config.SUPABASE_SERVICE_ROLE_KEY:
                 raise RuntimeError("RAG Supabase credentials are not configured.")
-            self._supabase = create_client(rag_config.SUPABASE_URL, rag_config.SUPABASE_SERVICE_ROLE_KEY)
+            self._supabase = create_client(rag_config.supabase_base_url, rag_config.SUPABASE_SERVICE_ROLE_KEY)
         return self._supabase
 
     def retrieve(
@@ -48,7 +49,13 @@ class DocumentRetriever:
 
             return response.data
         except Exception as e:
-            logger.error(f"Error retrieving documents for query '{query}': {e}")
-            return []
+            logger.error(
+                "RAG retrieval failed (error_type=%s, provider_code=%s)",
+                type(e).__name__,
+                getattr(e, "code", None),
+            )
+            raise RAGRetrievalError(
+                "Agricultural document retrieval is temporarily unavailable. Please retry."
+            ) from e
 
 retriever = DocumentRetriever()

@@ -1,14 +1,16 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
-import { Loader2, Mail, Lock, UserPlus, LogIn } from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
+import { motion, useReducedMotion } from 'framer-motion';
+import { ArrowLeft, Loader2, LockKeyhole, Mail, Sprout, UserPlus } from 'lucide-react';
+import { useAuth } from '../context/useAuth';
 import { isSupabaseConfigured } from '../lib/supabase';
+import { ThemeToggle } from '../components/ui/ThemeToggle';
 
 export default function Auth({ mode }: { mode: 'login' | 'signup' }) {
   const { signIn, signUp, signInWithGoogle } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const reduceMotion = useReducedMotion();
   const isLogin = mode === 'login';
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -62,53 +64,59 @@ export default function Auth({ mode }: { mode: 'login' | 'signup' }) {
       setError(result.error);
       setGoogleLoading(false);
     }
-    // We don't set googleLoading(false) on success because the browser will redirect away
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-6 bg-premium-light dark:bg-premium-dark transition-colors duration-500">
-      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="w-full max-w-md p-8 rounded-3xl bg-white/5 border border-white/10 backdrop-blur-xl shadow-2xl">
-        <div className="text-center mb-8">
-          <Link to="/" className="inline-flex mb-6 font-bold text-premium-emerald">AgriVision AI</Link>
-          <h1 className="text-3xl font-bold mb-2">{isLogin ? 'Welcome Back' : 'Create Account'}</h1>
-          <p className="opacity-60">{isLogin ? 'Sign in to manage your crops' : 'Start your AI farming journey today'}</p>
+    <main className="auth-page">
+      <section className="auth-aside">
+        <Link to="/" className="brand-lockup" aria-label="AgriVision home"><span className="brand-mark"><Sprout size={18} /></span><span className="brand-name">AgriVision<span className="brand-caption">FIELD INTELLIGENCE</span></span></Link>
+        <div className="auth-aside-content"><p className="eyebrow">A considered view of your field</p><h1 className="display-type">Better signals.<br /><em>Steadier seasons.</em></h1><p>Bring your observations into one workspace for plant health, crop fit, and agricultural guidance.</p><span className="auth-aside-note">Observe carefully · Grow thoughtfully</span></div>
+        <div className="auth-botanical" aria-hidden="true">
+          <svg viewBox="0 0 360 500" fill="none" focusable="false">
+            <path d="M167 477C175 391 172 319 190 249C202 200 224 144 250 70" stroke="url(#auth-stem)" strokeWidth="5" strokeLinecap="round" />
+            <path d="M176 384C132 343 103 304 76 248M184 331C229 300 264 261 294 212M194 266C153 224 138 183 142 139M215 197C254 163 269 124 264 91" stroke="url(#auth-stem)" strokeWidth="3" strokeLinecap="round" />
+            <path d="M78 251C35 238 18 198 35 165C78 164 110 194 105 226C101 240 91 248 78 251Z" fill="url(#auth-leaf)" />
+            <path d="M292 216C335 197 349 156 330 125C289 130 263 163 272 195C276 207 283 213 292 216Z" fill="url(#auth-leaf)" />
+            <path d="M143 143C106 114 109 75 137 49C171 66 184 101 166 128C161 136 153 141 143 143Z" fill="url(#auth-leaf)" />
+            <path d="M263 94C286 60 273 25 241 9C214 37 217 73 240 89C247 93 255 95 263 94Z" fill="url(#auth-leaf)" />
+            <path d="M79 247L39 171M291 212L328 132M144 140L139 54M262 91L243 15" stroke="#d7c89d" strokeOpacity=".48" strokeWidth="1.4" />
+            <defs>
+              <linearGradient id="auth-stem" x1="180" y1="477" x2="249" y2="70" gradientUnits="userSpaceOnUse"><stop stopColor="#9bad79" /><stop offset="1" stopColor="#d2c79f" /></linearGradient>
+              <linearGradient id="auth-leaf" x1="60" y1="76" x2="267" y2="282" gradientUnits="userSpaceOnUse"><stop stopColor="#9eae7b" /><stop offset="1" stopColor="#496b4b" /></linearGradient>
+            </defs>
+          </svg>
+          <span>PLATE 01 <i /> LEAF STRUCTURE</span>
         </div>
-        {error && <p role="alert" className="mb-5 p-3 rounded-xl bg-red-500/15 border border-red-500/40 text-red-500 text-sm">{error}</p>}
-        {success && <p role="status" className="mb-5 p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-700 dark:text-emerald-300 text-sm">{success}</p>}
-        <form onSubmit={handleSubmit} className="space-y-5">
-          <label className="block relative"><span className="sr-only">Email address</span><Mail aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 opacity-40" size={18} /><input type="email" autoComplete="email" placeholder="Email Address" value={email} onChange={(event) => setEmail(event.target.value)} className="w-full pl-10 pr-4 py-3 rounded-xl bg-white/5 border border-white/10 focus:border-premium-emerald outline-none" required /></label>
-          <label className="block relative"><span className="sr-only">Password</span><Lock aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 opacity-40" size={18} /><input type="password" autoComplete={isLogin ? 'current-password' : 'new-password'} placeholder="Password" value={password} onChange={(event) => setPassword(event.target.value)} className="w-full pl-10 pr-4 py-3 rounded-xl bg-white/5 border border-white/10 focus:border-premium-emerald outline-none" required minLength={isLogin ? undefined : 8} /></label>
-          {!isLogin && <label className="block relative"><span className="sr-only">Confirm password</span><Lock aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 opacity-40" size={18} /><input type="password" autoComplete="new-password" placeholder="Confirm Password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} className="w-full pl-10 pr-4 py-3 rounded-xl bg-white/5 border border-white/10 focus:border-premium-emerald outline-none" required minLength={8} /></label>}
-          <button type="submit" disabled={loading} className="w-full py-3 rounded-xl bg-premium-emerald text-white font-bold hover:bg-opacity-90 transition-all flex items-center justify-center gap-2 disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
-            {loading ? <Loader2 className="animate-spin" size={20} /> : isLogin ? <><LogIn size={20} /> Sign In</> : <><UserPlus size={20} /> Sign Up</>}
-          </button>
-        </form>
+        <span className="auth-footnote">AgriVision AI · Field intelligence</span>
+      </section>
 
-        <div className="relative my-8">
-          <div className="absolute inset-0 flex items-center"><span className="w-full border-t border-white/10" /></div>
-          <div className="relative flex justify-center text-xs uppercase"><span className="bg-white/5 px-2 text-white/40">Or continue with</span></div>
+      <section className="auth-main">
+        <div className="auth-card">
+          <div className="auth-card-top"><Link to="/" aria-label="Return to home"><ArrowLeft size={18} /></Link><ThemeToggle /></div>
+          <motion.div initial={reduceMotion ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reduceMotion ? 0 : .35 }}>
+            <p className="eyebrow">{isLogin ? 'Your field desk' : 'Start your field desk'}</p>
+            <h2>{isLogin ? 'Welcome back' : 'Create an account'}</h2>
+            <p>{isLogin ? 'Sign in to continue with your analyses and field records.' : 'Set up an account to keep your prediction history in one place.'}</p>
+            {error && <p className="auth-message status-error" role="alert">{error}</p>}
+            {success && <p className="auth-message status-success" role="status">{success}</p>}
+            <form onSubmit={(event) => void handleSubmit(event)} className="auth-form">
+              <label className="field-label" htmlFor="auth-email">Email address
+                <span className="auth-input-wrap"><Mail size={17} aria-hidden="true" /><input id="auth-email" className="field-input" type="email" autoComplete="email" placeholder="you@example.com" value={email} onChange={(event) => setEmail(event.target.value)} required /></span>
+              </label>
+              <label className="field-label" htmlFor="auth-password">Password
+                <span className="auth-input-wrap"><LockKeyhole size={17} aria-hidden="true" /><input id="auth-password" className="field-input" type="password" autoComplete={isLogin ? 'current-password' : 'new-password'} placeholder="At least 8 characters" value={password} onChange={(event) => setPassword(event.target.value)} required minLength={isLogin ? undefined : 8} /></span>
+              </label>
+              {!isLogin && <label className="field-label" htmlFor="confirm-password">Confirm password
+                <span className="auth-input-wrap"><LockKeyhole size={17} aria-hidden="true" /><input id="confirm-password" className="field-input" type="password" autoComplete="new-password" placeholder="Enter the password again" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} required minLength={8} /></span>
+              </label>}
+              <button type="submit" disabled={loading} className="button-primary">{loading ? <Loader2 size={17} className="spin" /> : isLogin ? 'Sign in' : <><UserPlus size={16} /> Create account</>}</button>
+            </form>
+            <div className="auth-divider"><span>or</span></div>
+            <button type="button" onClick={() => void handleGoogleSignIn()} disabled={googleLoading} className="auth-google">{googleLoading ? <Loader2 size={17} className="spin" /> : <span className="google-g" aria-hidden="true">G</span>} Continue with Google</button>
+            <p className="auth-switch">{isLogin ? "New to AgriVision?" : 'Already have an account?'} <Link to={isLogin ? '/signup' : '/login'}>{isLogin ? 'Create an account' : 'Sign in'}</Link></p>
+          </motion.div>
         </div>
-
-        <button 
-          onClick={handleGoogleSignIn} 
-          disabled={googleLoading}
-          className="w-full py-3 rounded-xl bg-white dark:bg-white/10 text-slate-900 dark:text-white font-bold hover:bg-opacity-90 transition-all flex items-center justify-center gap-3 border border-white/20 disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
-        >
-          {googleLoading ? <Loader2 className="animate-spin" size={20} /> : (
-            <>
-              <svg className="w-5 h-5" viewBox="0 0 24 24">
-                <path fill="#EA4335" d="M12 5c-3.5 0-6.4 2.3-7.7 5.4l7.7 3.1v2.1h5.6v-2.1h-2.1c-.3 1.1-1.5 2.5-3.5 2.5s-3.5-1.4-3.5-3.5v-2.1l7.7-3.1C17.6 7.3 15 5 12 5z" />
-                <path fill="#FBBC05" d="M12 17c2.5 0 4.6-1.2 6.1-3.1l-2.1-2.1c-1.1 1-2.5 1-3.4 0l-2.1 2.1c-.9 1-2.3 1-3.4 0l-2.1-2.1C6.4 15.8 8.5 17 12 17z" />
-                <path fill="#34A853" d="M12 17c-2.5 0-4.6-1.2-6.1-3.1l2.1-2.1c1.1 1 2.5 1-3.4 0l2.1 2.1c.9 1 2.3 1 3.4 0l2.1-2.1C12 15.8 10.5 17 12 17z" />
-                <path fill="#4285F4" d="M12 17c2.5 0 4.6-1.2 6.1-3.1l-2.1-2.1c-1.1 1-2.5 1-3.4 0l2.1 2.1c.9 1 2.3 1 3.4 0l2.1-2.1C12 15.8 10.5 17 12 17z" />
-              </svg>
-              Continue with Google
-            </>
-          )}
-        </button>
-
-        <p className="mt-8 text-center text-sm opacity-70">{isLogin ? "Don't have an account?" : 'Already have an account?'} <Link to={isLogin ? '/signup' : '/login'} className="ml-2 text-premium-gold font-bold hover:underline">{isLogin ? 'Sign Up' : 'Sign In'}</Link></p>
-      </motion.div>
-    </div>
+      </section>
+    </main>
   );
 }

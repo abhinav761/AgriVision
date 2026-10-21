@@ -8,7 +8,7 @@ crop_service = CropService()
 logger = logging.getLogger(__name__)
 
 @router.post("/recommend", response_model=CropRecommendationResponse)
-async def recommend_crop(request: CropRecommendationRequest):
+def recommend_crop(request: CropRecommendationRequest):
     try:
         return crop_service.recommend_crop(request)
     except Exception:
