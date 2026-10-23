@@ -11,13 +11,14 @@ if [[ -x ".venv/bin/python" ]]; then
 elif [[ -x "backend/venv/bin/python" ]]; then
   PYTHON="backend/venv/bin/python"
 else
-  echo "Backend Python environment not found. Run: python3 -m venv backend/venv"
-  echo "Then: backend/venv/bin/pip install -r backend/requirements.txt"
+  echo "Backend Python environment not found. Run from the repository root:"
+  echo "  python3.12 -m venv .venv"
+  echo "  .venv/bin/python -m pip install -r backend/requirements-dev.txt"
   exit 1
 fi
 
 if [[ ! -d "frontend/node_modules" ]]; then
-  echo "Frontend dependencies not found. Run: cd frontend && npm install"
+  echo "Frontend dependencies not found. Run: cd frontend && npm ci"
   exit 1
 fi
 

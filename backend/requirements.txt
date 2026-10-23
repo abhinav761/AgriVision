@@ -1,15 +1,17 @@
-fastapi
-uvicorn
-pydantic-settings
-numpy
-pandas
-Pillow
-joblib
-scikit-learn
-torch
-torchvision
-google-genai>=1.55.0,<2.0
-supabase>=2.0,<3.0
-sentence-transformers>=5.0,<7.0
-matplotlib
-seaborn
+# Exact direct dependency versions validated by this repository's working env.
+# Keep torch and torchvision paired; pip selects the wheel for the current OS/CPU.
+fastapi==0.141.1
+uvicorn==0.54.0
+pydantic-settings==2.15.0
+numpy==2.5.3
+pandas==3.0.6
+Pillow==12.3.0
+joblib==1.6.0
+scikit-learn==1.9.1
+torch==2.10.0
+torchvision==0.25.0
+google-genai==1.75.0
+supabase==2.31.0
+sentence-transformers==6.1.0
+matplotlib==3.11.2
+seaborn==0.13.2

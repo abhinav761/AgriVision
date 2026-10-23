@@ -33,8 +33,8 @@ Raw and processed datasets under `data/` are local inputs and are excluded from 
 
 ## Prerequisites
 
-- Python 3.11 or newer with a PyTorch wheel available for your platform.
-- Node.js and npm.
+- Python 3.12 recommended (Python 3.11 or newer) with a PyTorch wheel available for your platform.
+- Node.js 22.12 or newer and npm.
 - A Supabase project for authentication, history, conversations, and RAG retrieval.
 - A Gemini API key for assistant responses.
 
@@ -70,13 +70,14 @@ Set `VITE_API_BASE_URL`, `VITE_SUPABASE_URL`, and `VITE_SUPABASE_PUBLISHABLE_KEY
 From the repository root:
 
 ```bash
-python3 -m venv .venv
+python3.12 -m venv .venv
+.venv/bin/python -m pip install --upgrade pip
 .venv/bin/python -m pip install -r backend/requirements-dev.txt
 cd frontend
 npm ci
 ```
 
-The Python requirements include API, ML inference/training, and RAG dependencies; the development file also installs pytest. PyTorch installation can vary by operating system and accelerator; use the matching official PyTorch wheel if the generic install is unsuitable for your machine.
+The Python requirements pin the API, ML inference/training, and RAG dependencies; the development file also installs pytest. PyTorch and torchvision versions are paired in the manifest, and pip chooses wheels for the current platform. For a CUDA-specific setup, install the matching official PyTorch wheel using the [PyTorch install selector](https://pytorch.org/get-started/locally/) before installing the remaining requirements.
 
 ### 4. Start the application
 
