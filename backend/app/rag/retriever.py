@@ -28,6 +28,11 @@ class DocumentRetriever:
         Performs semantic retrieval using pgvector and the match_documents RPC.
         """
         try:
+            client = self._client()
+            available = client.table("documents").select("id").not_.is_("embedding", "null").limit(1).execute()
+            if not available.data:
+                return []
+
             # 1. Generate embedding for the query
             query_embedding = get_embedder().embed_text(query)
 
@@ -37,7 +42,7 @@ class DocumentRetriever:
 
             # 3. Call the Supabase RPC function 'match_documents'
             # The RPC expects: query_embedding, match_threshold, match_count, filter_category
-            response = self._client().rpc(
+            response = client.rpc(
                 "match_documents",
                 {
                     "query_embedding": query_embedding,

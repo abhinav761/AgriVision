@@ -1,7 +1,7 @@
 import sys
 import types
 import unittest
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
@@ -104,14 +104,18 @@ class RAGTests(unittest.IsolatedAsyncioTestCase):
             def execute(self):
                 return types.SimpleNamespace(data=expected_docs)
 
-        class FakeSupabase:
-            def rpc(self, name, params):
-                rpc_call["name"] = name
-                rpc_call["params"] = params
-                return FakeRPC()
+        def rpc(name, params):
+            rpc_call["name"] = name
+            rpc_call["params"] = params
+            return FakeRPC()
 
         retriever = DocumentRetriever()
-        retriever._supabase = FakeSupabase()
+        client = Mock()
+        client.table.return_value.select.return_value.not_.is_.return_value.limit.return_value.execute.return_value = (
+            types.SimpleNamespace(data=[{"id": "document-id"}])
+        )
+        client.rpc.side_effect = rpc
+        retriever._supabase = client
         embedder = types.SimpleNamespace(embed_text=lambda text: [0.1, 0.2, 0.3])
         with patch("backend.app.rag.retriever.get_embedder", return_value=embedder):
             docs = retriever.retrieve("How do I water leaves?")
@@ -122,7 +126,7 @@ class RAGTests(unittest.IsolatedAsyncioTestCase):
 
     def test_retriever_failure_is_not_reported_as_empty_success(self):
         class BrokenSupabase:
-            def rpc(self, *_args, **_kwargs):
+            def table(self, *_args, **_kwargs):
                 raise RuntimeError("database unavailable")
 
         retriever = DocumentRetriever()
@@ -131,6 +135,18 @@ class RAGTests(unittest.IsolatedAsyncioTestCase):
         with patch("backend.app.rag.retriever.get_embedder", return_value=embedder):
             with self.assertRaises(RAGRetrievalError):
                 retriever.retrieve("question")
+
+    def test_retriever_skips_embedding_when_no_documents_are_indexed(self):
+        retriever = DocumentRetriever()
+        client = Mock()
+        client.table.return_value.select.return_value.not_.is_.return_value.limit.return_value.execute.return_value = (
+            types.SimpleNamespace(data=[])
+        )
+        retriever._supabase = client
+        with patch("backend.app.rag.retriever.get_embedder") as get_embedder:
+            self.assertEqual(retriever.retrieve("question"), [])
+        get_embedder.assert_not_called()
+        client.rpc.assert_not_called()
 
     def test_missing_supabase_settings_return_actionable_503(self):
         with patch("backend.app.api.routes.rag.rag_config.SUPABASE_URL", ""), patch(
