@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.routing import APIRouter
 import os
 
-from backend.app.api.routes import crop, disease, rag
+from app.api.routes import crop, disease, rag
 
 app = FastAPI(
     title="AgriVision AI Backend",
