@@ -26,15 +26,12 @@ yarn-debug.log*
 pnpm-debug.log*
 
 # ML/Data
-/data/*
-!/data/plant-disease-samples/
-/data/plant-disease-samples/*
-!/data/plant-disease-samples/*.jpg
-!/data/plant-disease-samples/README.md
+data/
 datasets/
 *.pth
 *.h5
 *.pkl
+
 *.joblib
 
 # Environment/Secrets
